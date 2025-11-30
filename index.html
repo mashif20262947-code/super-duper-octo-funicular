@@ -1,0 +1,313 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Student Stay Finder — Find Rooms, Hostels, Flats & PGs</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://api.mapbox.com/mapbox-gl-js/v2.14.1/mapbox-gl.css" rel="stylesheet" />
+  <script src="https://api.mapbox.com/mapbox-gl-js/v2.14.1/mapbox-gl.js"></script>
+  <style>
+    .container { max-width: 1100px; }
+    .glass { background: rgba(255,255,255,0.6); backdrop-filter: blur(6px); }
+    .dark .glass { background: rgba(0,0,0,0.4); }
+    #map { height: 380px; min-height: 260px; border-radius: 12px; overflow: hidden; }
+  </style>
+</head>
+<body class="antialiased text-gray-800 bg-gray-50 dark:bg-gray-900 dark:text-gray-100">
+
+  <!-- Header -->
+  <header class="bg-blue-600 dark:bg-gray-800 text-white">
+    <div class="container mx-auto px-4 py-4 flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <div class="w-12 h-12 rounded-lg bg-white/20 flex items-center justify-center font-bold">SS</div>
+        <div>
+          <h1 class="text-xl font-semibold">Student Stay Finder</h1>
+          <p class="text-sm opacity-90">Rooms · Hostels · PGs · Flats</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-3">
+        <nav class="hidden md:flex gap-4">
+          <a href="#listings" class="hover:underline">Listings</a>
+          <a href="#map" class="hover:underline">Map</a>
+          <a href="#owner" class="hover:underline">Owner</a>
+          <a href="#admin" class="hover:underline">Admin</a>
+        </nav>
+
+        <button id="themeToggle" class="px-3 py-2 rounded bg-white/20">Dark</button>
+        <a href="#download" class="px-3 py-2 rounded bg-white/20">Download</a>
+      </div>
+    </div>
+  </header>
+
+  <!-- Hero -->
+  <section class="container mx-auto px-4 py-12">
+    <div class="grid md:grid-cols-2 gap-8 items-center">
+      <div>
+        <h2 class="text-4xl md:text-5xl font-extrabold leading-tight">Find your perfect student stay — fast.</h2>
+        <p class="mt-4 text-lg text-gray-700 dark:text-gray-300 max-w-xl">
+          Compare rooms, hostels, PGs and flats. Chat with owners, book securely, view listings on a live map and
+          save favourites — all in one app built for students.
+        </p>
+
+        <div class="mt-6 flex gap-4">
+          <a id="playstore" class="inline-flex items-center gap-2 px-5 py-3 bg-blue-600 text-white rounded-lg shadow hover:opacity-95" href="#download">
+            Play Store
+          </a>
+          <a id="appstore" class="inline-flex items-center gap-2 px-5 py-3 bg-gray-800 text-white rounded-lg shadow hover:opacity-95" href="#download">
+            App Store
+          </a>
+        </div>
+
+        <div class="mt-6 grid grid-cols-2 gap-3 max-w-sm">
+          <div class="glass p-4 rounded-lg shadow">
+            <h4 class="font-semibold">Features</h4>
+            <ul class="text-sm mt-2 space-y-1">
+              <li>• Verified listings</li>
+              <li>• Map & distance</li>
+              <li>• Chat & bookings</li>
+              <li>• Secure payments</li>
+            </ul>
+          </div>
+          <div class="glass p-4 rounded-lg shadow">
+            <h4 class="font-semibold">For owners</h4>
+            <p class="text-sm mt-2">Add properties, manage inquiries and payments with ease.</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- QR + Promo placeholder -->
+      <div class="space-y-4 text-center">
+        <div class="mx-auto w-56 h-56 bg-white rounded-xl shadow flex items-center justify-center">
+          <img id="qrImage" src="https://api.qrserver.com/v1/create-qr-code/?size=240x240&data=https://example.com" alt="Download QR" class="w-48 h-48" />
+        </div>
+
+        <div class="mt-2 text-sm text-gray-600 dark:text-gray-300">Scan to download the Student Stay Finder app</div>
+
+        <div class="mt-6 bg-gray-100 dark:bg-gray-800 p-4 rounded-lg">
+          <div class="w-full h-40 bg-gray-300 dark:bg-gray-700 rounded-lg flex items-center justify-center">Promo video placeholder</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Search / Filters -->
+  <section class="container mx-auto px-4">
+    <div class="bg-white dark:bg-gray-800 rounded-lg p-4 shadow flex flex-col md:flex-row gap-3 items-center">
+      <input id="searchInput" type="text" placeholder="Search city, college, neighbourhood..." class="flex-1 p-3 rounded border border-gray-200 dark:border-gray-700 bg-transparent" />
+      <select id="typeSelect" class="p-3 rounded border border-gray-200 dark:border-gray-700 bg-transparent">
+        <option value="">Any Type</option>
+        <option value="room">Room</option>
+        <option value="pg">PG</option>
+        <option value="hostel">Hostel</option>
+        <option value="flat">Flat</option>
+      </select>
+      <select id="budgetSelect" class="p-3 rounded border border-gray-200 dark:border-gray-700 bg-transparent">
+        <option value="">Any Budget</option>
+        <option value="0-5000">0 - 5,000</option>
+        <option value="5000-10000">5,000 - 10,000</option>
+        <option value="10000-20000">10,000+</option>
+      </select>
+      <button id="searchBtn" class="px-4 py-2 bg-blue-600 text-white rounded">Search</button>
+    </div>
+  </section>
+
+  <!-- Listings -->
+  <section id="listings" class="container mx-auto px-4 py-8">
+    <h3 class="text-2xl font-bold mb-4">Latest listings</h3>
+    <div id="listGrid" class="grid md:grid-cols-3 gap-6">
+    </div>
+  </section>
+
+  <!-- Map -->
+  <section id="mapSection" class="container mx-auto px-4 py-8">
+    <h3 class="text-2xl font-bold mb-4">Explore on the map</h3>
+    <div id="map" class="shadow"></div>
+  </section>
+
+  <!-- Owner & Admin preview -->
+  <section id="owner" class="container mx-auto px-4 py-8 grid md:grid-cols-2 gap-6">
+    <div class="bg-white dark:bg-gray-800 p-6 rounded-lg shadow">
+      <h4 class="text-xl font-semibold mb-2">Owner Panel</h4>
+      <p>Add & manage listings, reply to inquiries, and view bookings.</p>
+      <ul class="mt-4 space-y-2 text-sm">
+        <li>• Add photos & facilities</li>
+        <li>• Update pricing</li>
+        <li>• Set availability</li>
+      </ul>
+      <div class="mt-4">
+        <button class="px-4 py-2 rounded bg-blue-600 text-white">Open Owner Panel</button>
+      </div>
+    </div>
+
+    <div id="admin" class="bg-white dark:bg-gray-800 p-6 rounded-lg shadow">
+      <h4 class="text-xl font-semibold mb-2">Admin Dashboard</h4>
+      <p>Verify listings, manage users and site content.</p>
+      <ul class="mt-4 space-y-2 text-sm">
+        <li>• Approve/Reject listings</li>
+        <li>• Manage support tickets</li>
+        <li>• Analytics</li>
+      </ul>
+      <div class="mt-4">
+        <button class="px-4 py-2 rounded bg-gray-800 text-white">Open Admin</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Payments CTA -->
+  <section class="container mx-auto px-4 py-8">
+    <div class="bg-green-50 dark:bg-green-900/20 p-6 rounded-lg shadow text-center">
+      <h4 class="text-2xl font-semibold">Secure Payment & Booking</h4>
+      <p class="mt-2 max-w-2xl mx-auto">Pay & reserve rooms securely using cards, UPI or netbanking. (Stripe / Razorpay integration available.)</p>
+      <div class="mt-4">
+        <button id="payBtn" class="px-5 py-3 rounded bg-green-600 text-white">Proceed to Payment</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Team -->
+  <section class="container mx-auto px-4 py-8">
+    <h3 class="text-2xl font-bold mb-6">Meet the Team</h3>
+    <div class="grid md:grid-cols-3 gap-6">
+      <div class="bg-white dark:bg-gray-800 p-6 rounded-lg shadow text-center">
+        <div class="w-24 h-24 mx-auto rounded-full bg-gray-200 dark:bg-gray-700 mb-3"></div>
+        <h5 class="font-semibold">Ashif</h5>
+        <div class="text-sm text-gray-600 dark:text-gray-300">Founder / Developer</div>
+      </div>
+      <div class="bg-white dark:bg-gray-800 p-6 rounded-lg shadow text-center">
+        <div class="w-24 h-24 mx-auto rounded-full bg-gray-200 dark:bg-gray-700 mb-3"></div>
+        <h5 class="font-semibold">Developer 2</h5>
+        <div class="text-sm text-gray-600 dark:text-gray-300">Backend</div>
+      </div>
+      <div class="bg-white dark:bg-gray-800 p-6 rounded-lg shadow text-center">
+        <div class="w-24 h-24 mx-auto rounded-full bg-gray-200 dark:bg-gray-700 mb-3"></div>
+        <h5 class="font-semibold">Developer 3</h5>
+        <div class="text-sm text-gray-600 dark:text-gray-300">Design</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- FAQ & Contact -->
+  <section class="container mx-auto px-4 py-8 grid md:grid-cols-2 gap-6">
+    <div class="bg-white dark:bg-gray-800 p-6 rounded-lg shadow">
+      <h4 class="text-xl font-semibold mb-3">FAQ</h4>
+      <details class="mb-3"><summary class="font-medium">Is the app free?</summary><p class="mt-2 text-sm">Yes — free for students. Premium listing options available for owners.</p></details>
+      <details class="mb-3"><summary class="font-medium">Are listings verified?</summary><p class="mt-2 text-sm">Every listing goes through manual verification by the admin team.</p></details>
+      <details class="mb-3"><summary class="font-medium">Which payments are supported?</summary><p class="mt-2 text-sm">Stripe & Razorpay supported. We use secure checkout flows.</p></details>
+    </div>
+
+    <div class="bg-white dark:bg-gray-800 p-6 rounded-lg shadow">
+      <h4 class="text-xl font-semibold mb-3">Contact Us</h4>
+      <form id="contactForm" class="space-y-3">
+        <input name="name" placeholder="Your name" class="w-full p-3 rounded border border-gray-200 dark:border-gray-700 bg-transparent" />
+        <input name="email" placeholder="Your email" class="w-full p-3 rounded border border-gray-200 dark:border-gray-700 bg-transparent" />
+        <textarea name="message" placeholder="Message" class="w-full p-3 rounded border border-gray-200 dark:border-gray-700 bg-transparent"></textarea>
+        <button type="submit" class="px-4 py-2 rounded bg-blue-600 text-white">Send</button>
+      </form>
+      <div id="contactMsg" class="mt-3 text-sm"></div>
+    </div>
+  </section>
+
+  <!-- Legal & Footer -->
+  <footer class="container mx-auto px-4 py-6 text-sm text-gray-600 dark:text-gray-400">
+    <div class="flex flex-col md:flex-row items-center justify-between gap-3">
+      <div>© <span id="year"></span> Student Stay Finder</div>
+      <div class="flex gap-4">
+        <a href="#privacy" class="hover:underline">Privacy Policy</a>
+        <a href="#terms" class="hover:underline">Terms & Conditions</a>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    (function(){
+      const themeToggle = document.getElementById('themeToggle');
+      const yearEl = document.getElementById('year');
+      yearEl.textContent = new Date().getFullYear();
+
+      const saved = localStorage.getItem('site-theme') || 'light';
+      if (saved === 'dark') document.documentElement.classList.add('dark');
+      themeToggle.textContent = document.documentElement.classList.contains('dark') ? 'Light' : 'Dark';
+      themeToggle.addEventListener('click', () => {
+        document.documentElement.classList.toggle('dark');
+        const nowDark = document.documentElement.classList.contains('dark');
+        themeToggle.textContent = nowDark ? 'Light' : 'Dark';
+        localStorage.setItem('site-theme', nowDark ? 'dark' : 'light');
+      });
+
+      async function loadListings() {
+        const listGrid = document.getElementById('listGrid');
+        listGrid.innerHTML = '<div class="col-span-3 p-6 bg-white rounded shadow">Loading...</div>';
+        try {
+          const sample = [
+            {id:1, title:'Single Room near College', city:'Bhopal', price:5500, type:'room', img:''},
+            {id:2, title:'Shared Flat (2BHK) - PG Friendly', city:'Indore', price:7000, type:'flat', img:''},
+            {id:3, title:'Girls Hostel with Mess', city:'Pune', price:8000, type:'hostel', img:''}
+          ];
+          await new Promise(r => setTimeout(r, 300));
+          listGrid.innerHTML = '';
+          sample.forEach(it => {
+            const card = document.createElement('div');
+            card.className = 'bg-white dark:bg-gray-800 p-4 rounded-lg shadow flex flex-col';
+            card.innerHTML = `
+              <div class="h-40 bg-gray-200 dark:bg-gray-700 rounded mb-3"></div>
+              <h4 class="font-semibold">${it.title}</h4>
+              <div class="text-sm text-gray-600 dark:text-gray-300">${it.city} • ${it.type.toUpperCase()}</div>
+              <div class="mt-3 flex items-center justify-between">
+                <div class="text-lg font-bold">₹ ${it.price}</div>
+                <div class="flex gap-2">
+                  <button class="px-3 py-1 rounded bg-blue-600 text-white">View</button>
+                  <button class="px-3 py-1 rounded bg-green-600 text-white">Book</button>
+                </div>
+              </div>
+            `;
+            listGrid.appendChild(card);
+          });
+        } catch (err) {
+          listGrid.innerHTML = '<div class="col-span-3 p-6 bg-red-50 text-red-700 rounded">Failed to load listings</div>';
+          console.error(err);
+        }
+      }
+      loadListings();
+
+      const contactForm = document.getElementById('contactForm');
+      const contactMsg = document.getElementById('contactMsg');
+      contactForm.addEventListener('submit', function(e){
+        e.preventDefault();
+        contactMsg.textContent = 'Thanks — message sent (demo). We will contact you soon.';
+        contactForm.reset();
+      });
+
+      const MAPBOX_TOKEN = '';
+      function initMap() {
+        if (!MAPBOX_TOKEN) {
+          document.getElementById('map').innerHTML = '<div class="w-full h-full flex items-center justify-center text-gray-600 dark:text-gray-300">Mapbox token not set. Replace MAPBOX_TOKEN in the HTML to enable map.</div>';
+          return;
+        }
+        mapboxgl.accessToken = MAPBOX_TOKEN;
+        const map = new mapboxgl.Map({
+          container: 'map',
+          style: 'mapbox://styles/mapbox/streets-v11',
+          center: [78.9629, 20.5937],
+          zoom: 4
+        });
+        new mapboxgl.Marker().setLngLat([78.9629, 20.5937]).addTo(map);
+      }
+      initMap();
+
+      document.getElementById('payBtn').addEventListener('click', function(){
+        alert('Proceed to payment flow (demo). Replace with Stripe/Razorpay checkout integration.');
+      });
+
+      document.getElementById('searchBtn').addEventListener('click', function(){
+        const q = document.getElementById('searchInput').value;
+        const t = document.getElementById('typeSelect').value;
+        const b = document.getElementById('budgetSelect').value;
+        alert('Search demo: ' + JSON.stringify({ q, t, b }));
+      });
+    })();
+  </script>
+
+</body>
+</html>
